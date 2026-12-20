@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SuperPlay</title><meta name="theme-color" content="#090d1a">
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,Arial}*{box-sizing:border-box}body{margin:0;background:#090d1a;color:#f5f7ff;min-height:100vh;background-image:radial-gradient(circle at 15% 0,#35205e 0,transparent 35%),radial-gradient(circle at 100% 30%,#102c52 0,transparent 30%)}header{padding:22px max(6vw,20px);border-bottom:1px solid #ffffff18;display:flex;justify-content:space-between;align-items:center}h1{margin:0;font-size:25px}h1 span{color:#a78bfa}.wrap{max-width:960px;margin:50px auto;padding:0 20px}.panel{background:#151b2d;border:1px solid #ffffff18;border-radius:18px;padding:26px;box-shadow:0 20px 60px #0005}.auth{max-width:430px;margin:40px auto}input,button{width:100%;padding:13px 15px;border-radius:10px;border:1px solid #34405c;background:#0d1425;color:white;margin:7px 0;font-size:15px}button{background:linear-gradient(100deg,#7c3aed,#2563eb);border:0;font-weight:700;cursor:pointer}button.secondary{background:#27324b}button:disabled{opacity:.5}.muted{color:#aab4cc}.tabs{display:flex;gap:10px;margin:22px 0}.tabs button{width:auto;padding:10px 18px}.item{padding:14px;border-bottom:1px solid #ffffff18;display:flex;justify-content:space-between;gap:15px}.hidden{display:none}.notice{color:#fbbf24;min-height:22px;font-size:14px}a{color:#a78bfa}
+</style>
+</head>
+<body>
+<header><h1>Super<span>Play</span></h1><span class="muted" id="status">Conectando…</span></header>
+<main class="wrap">
+<section id="auth" class="panel auth"><h2 id="authTitle">Entre na sua conta</h2><p class="muted">Acesse seu catálogo SuperPlay.</p><input id="email" type="email" placeholder="Seu e-mail" autocomplete="email"><input id="password" type="password" placeholder="Sua senha" autocomplete="current-password"><button id="submit">Entrar</button><button class="secondary" id="toggle">Criar conta</button><div class="notice" id="authMsg"></div></section>
+<section id="app" class="hidden"><div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>Bem-vindo ao SuperPlay</h2><p class="muted" id="userEmail"></p></div><button class="secondary" id="logout" style="width:auto">Sair</button></div><div class="tabs"><button data-tab="canais">Canais</button><button data-tab="filmes_series">Filmes e séries</button></div><div id="catalog"><p class="muted">Carregando catálogo…</p></div><p class="muted" style="font-size:13px">O catálogo depende das tabelas e permissões configuradas no seu Supabase.</p></div></section>
+</main>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+const supabase=createClient('https://pgjuycxnsjpwijxzbaki.supabase.co','sb_publishable_JzvWxXvi_6nFjnaSgoBrFg_4eqkb08N');
+const $=id=>document.getElementById(id);let mode='login',table='canais';
+function showSession(session){$('auth').classList.toggle('hidden',!!session);$('app').classList.toggle('hidden',!session);$('status').textContent=session?'Conectado':'Entre para começar';if(session){$('userEmail').textContent=session.user.email;load(table)}}
+$('toggle').onclick=()=>{mode=mode==='login'?'signup':'login';$('authTitle').textContent=mode==='login'?'Entre na sua conta':'Criar conta';$('submit').textContent=mode==='login'?'Entrar':'Cadastrar';$('toggle').textContent=mode==='login'?'Criar conta':'Já tenho conta';$('authMsg').textContent=''};
+$('submit').onclick=async()=>{const email=$('email').value.trim(),password=$('password').value;if(!email||!password){$('authMsg').textContent='Informe e-mail e senha.';return}const fn=mode==='login'?supabase.auth.signInWithPassword({email,password}):supabase.auth.signUp({email,password});const {error}=await fn;$('authMsg').textContent=error?error.message:(mode==='signup'?'Cadastro realizado. Confira seu e-mail se a confirmação estiver ativada.':'');if(!error&&mode==='login'){const {data}=await supabase.auth.getSession();showSession(data.session)}};
+$('logout').onclick=async()=>{await supabase.auth.signOut();showSession(null)};
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{table=b.dataset.tab;load(table)});
+async function load(name){$('catalog').innerHTML='<p class="muted">Carregando…</p>';const {data,error}=await supabase.from(name).select('*');if(error){$('catalog').innerHTML='<p class="notice">Não foi possível carregar: '+escapeHtml(error.message)+'</p>';return}if(!data?.length){$('catalog').innerHTML='<p class="muted">Nenhum item cadastrado ainda.</p>';return}$('catalog').innerHTML=data.map(x=>{const title=x.nome||x.titulo||'Conteúdo';const url=x.url_m3u8||'';return '<div class="item"><strong>'+escapeHtml(title)+'</strong>'+(url?'<a href="'+safeUrl(url)+'" target="_blank" rel="noopener">Abrir</a>':'')+'</div>'}).join('')}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function safeUrl(s){try{const u=new URL(s);return ['https:','http:'].includes(u.protocol)?u.href:'#'}catch{return '#'}}
+supabase.auth.getSession().then(({data})=>showSession(data.session));supabase.auth.onAuthStateChange((_e,s)=>showSession(s));
+</script>
+</body></html>
